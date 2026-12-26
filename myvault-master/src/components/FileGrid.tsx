@@ -239,7 +239,7 @@ export function FileGrid({
                     </Popconfirm>,
                   ]}
                 >
-                  <Space align="start" size={12}>
+                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12 }}>
                     <div
                       style={{
                         fontSize: 32,
@@ -262,7 +262,7 @@ export function FileGrid({
                         </Text>
                       </Space>
                     </div>
-                  </Space>
+                  </div>
                 </Card>
               </Col>
             );

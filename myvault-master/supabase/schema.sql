@@ -34,3 +34,15 @@ create table if not exists public.todos (
 alter table public.folders disable row level security;
 alter table public.files disable row level security;
 alter table public.todos disable row level security;
+
+-- Let the app's publishable (anon) key use these tables
+grant usage on schema public to anon, authenticated;
+grant select, insert, update, delete on public.folders, public.files, public.todos to anon, authenticated;
+
+create table if not exists public.todo_lists (
+  name text primary key,
+  created_at timestamptz not null default now()
+);
+alter table public.todos add column if not exists list_name text not null default 'Today';
+alter table public.todo_lists disable row level security;
+grant select, insert, update, delete on public.todo_lists to anon, authenticated;

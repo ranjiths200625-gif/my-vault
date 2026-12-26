@@ -20,7 +20,10 @@ interface AppContextValue {
   addFile: (file: Omit<FileItem, 'id' | 'updatedAt'>) => void;
   deleteFile: (id: string) => void;
   updateFileNotes: (fileId: string, notes: string) => void;
-  addTodo: (title: string, reminderAt?: string) => void;
+  addTodo: (title: string, reminderAt?: string, list?: string) => void;
+  todoLists: string[];
+  addTodoList: (name: string) => void;
+  deleteTodoList: (name: string) => void;
   toggleTodo: (id: string) => void;
   deleteTodo: (id: string) => void;
   updateTodoReminder: (id: string, reminderAt?: string) => void;
@@ -35,9 +38,10 @@ const STORAGE_KEYS = {
   FOLDERS: 'pfp_folders_v1',
   FILES: 'pfp_files_v1',
   TODOS: 'pfp_todos_v1',
+  TODO_LISTS: 'pfp_todo_lists_v1',
 };
 
-const DEFAULT_PIN = '1234';
+const ALLOWED_PINS = ['2006', '2506', '0925'];
 
 function report(action: string, message: string) {
   console.error(`[Supabase] ${action}:`, message);
@@ -66,6 +70,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [files, setFiles] = useState<FileItem[]>(supabase ? [] : INITIAL_FILES);
   const [todos, setTodos] = useState<TodoItem[]>(supabase ? [] : INITIAL_TODOS);
 
+  const [todoLists, setTodoLists] = useState<string[]>([]);
+
   useEffect(() => {
     try {
       const savedAuth = localStorage.getItem(STORAGE_KEYS.AUTH);
@@ -74,6 +80,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const savedFiles = localStorage.getItem(STORAGE_KEYS.FILES);
       const savedTodos = localStorage.getItem(STORAGE_KEYS.TODOS);
 
+      const savedLists = localStorage.getItem(STORAGE_KEYS.TODO_LISTS);
+      if (!supabase && savedLists) setTodoLists(JSON.parse(savedLists));
       if (savedAuth === 'true') setIsAuthenticated(true);
       if (savedTheme === 'dark' || savedTheme === 'light') setThemeMode(savedTheme);
       if (!supabase && savedFolders) setFolders(JSON.parse(savedFolders));
@@ -93,6 +101,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     };
     const load = () => {
       if (!supabase) return;
+      // Loaded separately so a missing table doesn't block everything else
+      supabase
+        .from('todo_lists')
+        .select('name')
+        .order('created_at')
+        .then(({ data, error }) => {
+          if (error) warn(error.message);
+          else setTodoLists(data.map((r) => r.name));
+        });
       Promise.all([
         supabase.from('folders').select('*').order('created_at', { ascending: false }),
         supabase.from('files').select('*').order('updated_at', { ascending: false }),
@@ -133,6 +150,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
               todosRes.data.map((r) => ({
                 id: r.id,
                 title: r.title,
+                list: r.list_name,
                 completed: r.completed,
                 createdAt: r.created_at,
                 reminderAt: r.reminder_at ?? undefined,
@@ -163,8 +181,28 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
   }, [hydrated, isAuthenticated, themeMode, folders, files, todos]);
 
+  useEffect(() => {
+    if (!hydrated || supabase) return;
+    localStorage.setItem(STORAGE_KEYS.TODO_LISTS, JSON.stringify(todoLists));
+  }, [hydrated, todoLists]);
+
+  const addTodoList = useCallback((name: string) => {
+    setTodoLists((prev) => [...prev, name]);
+    if (supabase) run(supabase.from('todo_lists').insert({ name }), 'Could not create list');
+  }, []);
+
+  // Tasks in a deleted list move to Today
+  const deleteTodoList = useCallback((name: string) => {
+    setTodoLists((prev) => prev.filter((l) => l !== name));
+    setTodos((prev) => prev.map((t) => (t.list === name ? { ...t, list: 'Today' } : t)));
+    if (supabase) {
+      run(supabase.from('todos').update({ list_name: 'Today' }).eq('list_name', name), 'Could not move tasks');
+      run(supabase.from('todo_lists').delete().eq('name', name), 'Could not delete list');
+    }
+  }, []);
+
   const login = useCallback((pin: string) => {
-    if (pin === DEFAULT_PIN) {
+    if (ALLOWED_PINS.includes(pin)) {
       setIsAuthenticated(true);
       return true;
     }
@@ -293,10 +331,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  const addTodo = useCallback((title: string, reminderAt?: string) => {
+  const addTodo = useCallback((title: string, reminderAt?: string, list = 'Today') => {
     const newTodo: TodoItem = {
       id: `todo-${Date.now()}`,
       title,
+      list,
       completed: false,
       createdAt: new Date().toISOString(),
       reminderAt,
@@ -307,6 +346,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       run(supabase.from('todos').insert({
         id: newTodo.id,
         title: newTodo.title,
+        list_name: list,
         completed: newTodo.completed,
         created_at: newTodo.createdAt,
         reminder_at: newTodo.reminderAt ?? null,
@@ -379,6 +419,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         deleteFile,
         updateFileNotes,
         addTodo,
+        todoLists,
+        addTodoList,
+        deleteTodoList,
         toggleTodo,
         deleteTodo,
         updateTodoReminder,

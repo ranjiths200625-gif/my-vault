@@ -29,6 +29,7 @@ export interface FolderItem {
 }
 
 export interface TodoItem {
+  list?: string;
   id: string;
   title: string;
   completed: boolean;

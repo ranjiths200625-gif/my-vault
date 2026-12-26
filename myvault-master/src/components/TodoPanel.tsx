@@ -14,6 +14,7 @@ import {
   Empty,
   Tooltip,
   Badge,
+  Popconfirm,
 } from 'antd';
 import {
   PlusOutlined,
@@ -27,17 +28,41 @@ import { useApp } from '@/context/AppContext';
 const { Title, Text } = Typography;
 
 export function TodoPanel() {
-  const { todos, addTodo, toggleTodo, deleteTodo, updateTodoReminder } = useApp();
+  const {
+    todos,
+    addTodo,
+    toggleTodo,
+    deleteTodo,
+    updateTodoReminder,
+    todoLists,
+    addTodoList,
+    deleteTodoList,
+  } = useApp();
+  const [activeList, setActiveList] = useState('Today');
+  const [newList, setNewList] = useState('');
   const [title, setTitle] = useState('');
   const [reminderDate, setReminderDate] = useState<Dayjs | null>(null);
 
-  const pendingTodos = todos.filter((t) => !t.completed);
-  const completedTodos = todos.filter((t) => t.completed);
+  const lists = ['Today', 'This Week', ...todoLists];
+  // Fall back if the open list was deleted, possibly on another device
+  const current = lists.includes(activeList) ? activeList : 'Today';
+  const listTodos = todos.filter((t) => (t.list || 'Today') === current);
+  const pendingTodos = listTodos.filter((t) => !t.completed);
+  const completedTodos = listTodos.filter((t) => t.completed);
+
+  const handleAddList = () => {
+    const name = newList.trim();
+    if (!name) return;
+    const existing = lists.find((l) => l.toLowerCase() === name.toLowerCase());
+    if (!existing) addTodoList(name);
+    setActiveList(existing ?? name);
+    setNewList('');
+  };
 
   const handleAdd = () => {
     const trimmed = title.trim();
     if (!trimmed) return;
-    addTodo(trimmed, reminderDate ? reminderDate.toISOString() : undefined);
+    addTodo(trimmed, reminderDate ? reminderDate.toISOString() : undefined, current);
     setTitle('');
     setReminderDate(null);
   };
@@ -47,12 +72,51 @@ export function TodoPanel() {
       title={
         <Space>
           <span>To-Do & Reminders</span>
-          <Badge count={pendingTodos.length} color="#1967d2" />
+          <Badge count={todos.filter((t) => !t.completed).length} color="#1967d2" />
         </Space>
       }
       style={{ height: '100%' }}
     >
       <Space orientation="vertical" size={12} style={{ width: '100%' }}>
+        <Space wrap size={6}>
+          {lists.map((list) => (
+            <Button
+              key={list}
+              size="small"
+              type={list === current ? 'primary' : 'default'}
+              onClick={() => setActiveList(list)}
+            >
+              {list} ({todos.filter((t) => !t.completed && (t.list || 'Today') === list).length})
+            </Button>
+          ))}
+        </Space>
+
+        <Space.Compact style={{ width: '100%' }}>
+          <Input
+            size="small"
+            placeholder="New list name"
+            maxLength={30}
+            value={newList}
+            onChange={(e) => setNewList(e.target.value)}
+            onPressEnter={handleAddList}
+          />
+          <Button size="small" onClick={handleAddList}>
+            Add list
+          </Button>
+        </Space.Compact>
+
+        {todoLists.includes(current) && (
+          <Popconfirm
+            title={`Delete "${current}"?`}
+            description="Its tasks will move to Today."
+            onConfirm={() => deleteTodoList(current)}
+          >
+            <Button type="link" size="small" danger style={{ padding: 0 }}>
+              Delete this list
+            </Button>
+          </Popconfirm>
+        )}
+
         <Space.Compact style={{ width: '100%' }}>
           <Input
             placeholder="Add a new task..."

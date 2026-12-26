@@ -88,7 +88,7 @@ export function PinLogin() {
             <Alert
               type="error"
               showIcon
-              title="Incorrect PIN. Please try again (Default: 1234)."
+              title="Incorrect PIN. Please try again."
             />
           )}
 
@@ -119,10 +119,6 @@ export function PinLogin() {
           >
             Unlock Dashboard
           </Button>
-
-          <Text type="secondary" style={{ fontSize: 12 }}>
-            Demo PIN: <Text code>1234</Text>
-          </Text>
         </Space>
       </Card>
     </div>
