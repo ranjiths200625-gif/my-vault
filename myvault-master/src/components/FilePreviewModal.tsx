@@ -59,10 +59,16 @@ export function FilePreviewModal({ file, onClose, onPresent }: FilePreviewModalP
           ) : (
             <FilePptOutlined style={{ color: '#e37400' }} />
           )}
-          <span>{file.name}</span>
+          <span style={{ wordBreak: 'break-word' }}>{file.name}</span>
         </Space>
       }
       footer={[
+        // Many phone browsers can't show a PDF inside a page
+        file.type === 'pdf' && file.dataUrl?.startsWith('http') && (
+          <Button key="open" href={file.dataUrl} target="_blank">
+            Open PDF
+          </Button>
+        ),
         <Button key="download" icon={<DownloadOutlined />} onClick={handleDownload}>
           Download
         </Button>,

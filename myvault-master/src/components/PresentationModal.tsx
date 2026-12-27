@@ -101,7 +101,7 @@ export function PresentationModal({ file, onClose }: PresentationModalProps) {
             <Tag color={file.type === 'pdf' ? 'red' : 'orange'}>
               {file.type.toUpperCase()}
             </Tag>
-            <Text strong>{file.name}</Text>
+            <Text strong style={{ wordBreak: 'break-word' }}>{file.name}</Text>
           </Space>
 
           <Space wrap>

@@ -12,6 +12,8 @@ import {
   Col,
   Badge,
   Tooltip,
+  Drawer,
+  Grid,
   App as AntdApp,
 } from 'antd';
 import {
@@ -21,6 +23,7 @@ import {
   SearchOutlined,
   BellOutlined,
   FolderOutlined,
+  CheckSquareOutlined,
 } from '@ant-design/icons';
 import { useApp } from '@/context/AppContext';
 import { FileItem } from '@/types';
@@ -44,6 +47,12 @@ export function Dashboard() {
     markReminderTriggered,
   } = useApp();
   const { notification } = AntdApp.useApp();
+
+  // Side panel on wide screens, a button and drawer on smaller ones
+  const screens = Grid.useBreakpoint();
+  const wide = !!screens.xl;
+  const phone = !screens.md;
+  const [todoOpen, setTodoOpen] = useState(false);
 
   const [selectedFolderId, setSelectedFolderId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
@@ -110,7 +119,11 @@ export function Dashboard() {
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
-          padding: '0 20px',
+          flexWrap: 'wrap',
+          height: 'auto',
+          minHeight: 64,
+          lineHeight: 'normal',
+          padding: phone ? '10px 12px' : '0 20px',
           background: themeMode === 'dark' ? '#141414' : '#ffffff',
           borderBottom: '1px solid rgba(128,128,128,0.18)',
           position: 'sticky',
@@ -124,9 +137,9 @@ export function Dashboard() {
           style={{ cursor: 'pointer' }}
           onClick={() => setSelectedFolderId(null)}
         >
-          <FolderOutlined style={{ fontSize: 22, color: '#1967d2' }} />
-          <Title level={4} style={{ margin: 0 }}>
-            DeckVault
+          <FolderOutlined style={{ fontSize: 22, color: '#cf850eff' }} />
+          <Title level={4} style={{ margin: 0, color: '#c7bf28ff' }}>
+           𝑹𝑹 𝑽𝑨𝑼𝑳𝑻
           </Title>
         </Space>
 
@@ -136,15 +149,27 @@ export function Dashboard() {
           allowClear
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
-          style={{ maxWidth: 320, flex: 1 }}
+          style={
+            phone
+              ? { order: 3, flexBasis: '100%' } // search gets its own row
+              : { maxWidth: 320, flex: 1 }
+          }
         />
 
-        <Space size={14}>
-          <Tooltip title={`${pendingRemindersCount} pending reminder(s)`}>
-            <Badge count={pendingRemindersCount} size="small">
-              <BellOutlined style={{ fontSize: 18 }} />
+        <Space size={phone ? 8 : 14}>
+          {wide ? (
+            <Tooltip title={`${pendingRemindersCount} pending reminder(s)`}>
+              <Badge count={pendingRemindersCount} size="small">
+                <BellOutlined style={{ fontSize: 18 }} />
+              </Badge>
+            </Tooltip>
+          ) : (
+            <Badge count={todos.filter((t) => !t.completed).length} size="small">
+              <Button icon={<CheckSquareOutlined />} onClick={() => setTodoOpen(true)}>
+                To-Do
+              </Button>
             </Badge>
-          </Tooltip>
+          )}
 
           <Space size={6}>
             {themeMode === 'dark' ? <MoonOutlined /> : <SunOutlined />}
@@ -156,13 +181,13 @@ export function Dashboard() {
             />
           </Space>
 
-          <Button icon={<LogoutOutlined />} onClick={logout}>
-            Lock
+          <Button icon={<LogoutOutlined />} onClick={logout} aria-label="Lock">
+            {phone ? null : 'Lock'}
           </Button>
         </Space>
       </Header>
 
-      <Content style={{ padding: '24px 20px', maxWidth: 1440, width: '100%', margin: '0 auto' }}>
+      <Content style={{ padding: phone ? '16px 12px' : '24px 20px', maxWidth: 1440, width: '100%', margin: '0 auto' }}>
         <Row gutter={[20, 20]}>
           <Col xs={24} xl={17}>
             {activeFolder ? (
@@ -188,11 +213,25 @@ export function Dashboard() {
             )}
           </Col>
 
-          <Col xs={24} xl={7}>
-            <TodoPanel />
-          </Col>
+          {wide && (
+            <Col xl={7}>
+              <TodoPanel />
+            </Col>
+          )}
         </Row>
       </Content>
+
+      {!wide && (
+        <Drawer
+          title="My Tasks"
+          open={todoOpen}
+          onClose={() => setTodoOpen(false)}
+          size={phone ? '100%' : 420}
+          styles={{ body: { padding: 12 } }}
+        >
+          <TodoPanel />
+        </Drawer>
+      )}
 
       <FilePreviewModal
         file={previewFile}
